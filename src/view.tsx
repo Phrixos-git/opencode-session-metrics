@@ -14,8 +14,7 @@ export type ViewProps = {
   usage: ContextUsage | undefined
   breakdown: Loadable<BreakdownView>
   history: Loadable<HistorySummary>
-  /** undefined while the skill list is loading */
-  skills: SkillRow[] | undefined
+  skills: Loadable<SkillRow[]>
 }
 
 const CATEGORIES: BreakdownCategory[] = ["system", "conversation", "toolResults", "toolDefinitions", "other"]
@@ -98,7 +97,7 @@ function BreakdownBlock(props: { t: Translate; breakdown: Breakdown; measuredAt:
   const ratios = () => shares(values())
   const arcs = () =>
     donutSegments(CATEGORIES.map((key) => ({ key, value: props.breakdown.tokens[key] }))).map((segment) => ({
-      class: `sm-c${CATEGORIES.indexOf(segment.key)}`,
+      class: `sm-arc sm-c${CATEGORIES.indexOf(segment.key)}`,
       share: segment.share,
       start: segment.start,
     }))
@@ -221,9 +220,15 @@ export function SessionView(props: ViewProps): JSX.Element {
 
       <section class="sm-section">
         <h3 class="sm-heading">{props.t("skills")}</h3>
-        <Show when={props.skills} fallback={<Status>{props.t("skills.loading")}</Status>}>
-          {(skills) => <SkillList t={props.t} skills={skills()} />}
-        </Show>
+        <Switch>
+          <Match when={props.skills.state === "loading"}>
+            <Status>{props.t("skills.loading")}</Status>
+          </Match>
+          <Match when={props.skills.state === "error"}>
+            <Status>{props.t("history.error")}</Status>
+          </Match>
+          <Match when={ready(props.skills)}>{(skills) => <SkillList t={props.t} skills={skills()} />}</Match>
+        </Switch>
       </section>
 
       <section class="sm-section">
