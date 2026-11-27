@@ -122,6 +122,7 @@ GUI は `@opencode/plugin/gui/vite` の設定を使って1つのバンドルに�
 | `src/rpc.ts` | RPC 契約 | なし |
 | `src/server.ts` | サーバープラグイン。フックで内訳を記録し、RPC で返す | なし（型検査と実機確認） |
 | `src/gui.tsx`、`src/view.tsx` | GUI プラグインとパネルの描画 | なし（ビルドと実機確認） |
+| `src/i18n.ts`、`src/style.ts` | 画面の文言（英語・日本語）とパネルのスタイル | なし（ビルドと実機確認） |
 
 `npm test` で単体テスト、`npm run typecheck` で型検査、`npm run build` で GUI バンドルを作る。
 
