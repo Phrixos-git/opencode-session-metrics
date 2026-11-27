@@ -14,7 +14,7 @@ function page(data: SessionMessageInfo[], next: string | null | undefined) {
 }
 
 function makeClient(listMock: ReturnType<typeof vi.fn>): MessageLister {
-  return { message: { list: listMock } }
+  return { message: { list: listMock as MessageLister["message"]["list"] } }
 }
 
 describe("loadHistory", () => {
