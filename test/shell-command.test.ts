@@ -13,6 +13,10 @@ describe("classifyShellCommand", () => {
     ["echo 'x | y'", { kind: "command", name: "echo" }],
     ["echo a\\;b", { kind: "command", name: "echo" }],
     ["./run.sh --x", { kind: "command", name: "run.sh" }],
+    ['"git" status', { kind: "command", name: "git" }],
+    ["'my tool' --x", { kind: "command", name: "my tool" }],
+    ["g\\it log", { kind: "command", name: "git" }],
+    ['"/opt/a b/run" x', { kind: "command", name: "run" }],
   ])("classifies %j as a single command", (command, expected) => {
     expect(classifyShellCommand(command)).toEqual(expected)
   })
@@ -31,7 +35,7 @@ describe("classifyShellCommand", () => {
     expect(classifyShellCommand(command)).toEqual({ kind: "compound" })
   })
 
-  it.each([[""], ["   "], ["echo 'abc"], ["FOO=1"], ["$EDITOR file"], ["./"]])(
+  it.each([[""], ["   "], ["echo 'abc"], ["FOO=1"], ["$EDITOR file"], ['"$HOME/bin/x" y'], ["./"]])(
     "classifies %j as unknown",
     (command) => {
       expect(classifyShellCommand(command)).toEqual({ kind: "unknown" })
