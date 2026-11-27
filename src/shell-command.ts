@@ -17,19 +17,23 @@ export function classifyShellCommand(command: string): ShellCommandClass {
     const ch = command.charAt(i)
     if (inSingle) {
       if (ch === "'") inSingle = false
+      else word += ch
       continue
     }
     if (inDouble) {
       if (ch === "\\") {
         i++
+        if (i < command.length) word += command.charAt(i)
         continue
       }
       if (ch === '"') inDouble = false
+      else word += ch
       continue
     }
     // Outside quotes
     if (ch === "\\") {
       i++
+      if (i < command.length) word += command.charAt(i)
       continue
     }
     if (ch === "'") {
