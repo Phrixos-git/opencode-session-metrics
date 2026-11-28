@@ -45,25 +45,41 @@ function Metrics(props: { session: MountedSession; t: Translate }): JSX.Element 
     return { key: session.key, value }
   })
 
+  // 一覧の同期は場所ごとに一度だけ行い、失敗したら再試行で同期し直す。
+  const [syncFailed, setSyncFailed] = createSignal(false)
   const synced = new Set<string>()
   createEffect(() => {
+    version()
     const { location, server } = props.session
     if (location === undefined) return
     const marker = `${server.id}\n${JSON.stringify(location)}`
     if (synced.has(marker)) return
     synced.add(marker)
-    if (server.data.location.model.list(location) === undefined) void server.data.location.model.sync(location)
-    if (server.data.location.skill.list(location) === undefined) void server.data.location.skill.sync(location)
+    const lists = [server.data.location.model, server.data.location.skill]
+    for (const list of lists) {
+      if (list.list(location) !== undefined) continue
+      list.sync(location).catch(() => {
+        synced.delete(marker)
+        setSyncFailed(true)
+      })
+    }
   })
+  const retry = () => {
+    setSyncFailed(false)
+    setVersion((value) => value + 1)
+  }
 
-  const usage = () => {
+  const step = () => {
     const { data } = props.session.server
-    const location = props.session.location
-    const step = lastAssistantWithUsage(
+    return lastAssistantWithUsage(
       data.session.message.list(props.session.id),
       data.session.get(props.session.id)?.revert?.messageID,
     )
-    return contextUsage(step, location === undefined ? [] : (data.location.model.list(location) ?? []))
+  }
+  const usage = () => {
+    const location = props.session.location
+    const models = location === undefined ? [] : (props.session.server.data.location.model.list(location) ?? [])
+    return contextUsage(step(), models)
   }
 
   const skills = (): Loadable<SkillRow[]> => {
@@ -71,7 +87,7 @@ function Metrics(props: { session: MountedSession; t: Translate }): JSX.Element 
     if (counts.state !== "ready") return counts
     const location = props.session.location
     const list = location === undefined ? undefined : props.session.server.data.location.skill.list(location)
-    if (list === undefined) return { state: "loading" }
+    if (list === undefined) return syncFailed() ? { state: "error" } : { state: "loading" }
     return { state: "ready", value: mergeSkills(list, counts.value.skills) }
   }
 
@@ -79,9 +95,11 @@ function Metrics(props: { session: MountedSession; t: Translate }): JSX.Element 
     <SessionView
       t={props.t}
       usage={usage()}
+      model={step()?.model.id}
       breakdown={loadable(breakdown, props.session.key)}
       history={loadable(history, props.session.key)}
       skills={skills()}
+      onRetry={retry}
     />
   )
 }

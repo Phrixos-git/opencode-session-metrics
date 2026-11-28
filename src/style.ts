@@ -55,6 +55,8 @@ export const css = `
   gap: 12px;
 }
 .sm-root .sm-legend {
+  flex: 1 1 150px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -97,6 +99,17 @@ export const css = `
   align-items: baseline;
   gap: 6px;
 }
+.sm-root .sm-skill-head {
+  flex-wrap: wrap;
+}
+.sm-root .sm-skill-name,
+.sm-root .sm-id,
+.sm-root .sm-desc,
+.sm-root .sm-legend-name,
+.sm-root .sm-bar-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .sm-root .sm-skill-name {
   font-weight: 600;
 }
@@ -132,9 +145,6 @@ export const css = `
   grid-column: 1 / -1;
 }
 .sm-root .sm-bar-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-family: var(--font-family-mono, monospace);
   font-size: var(--font-size-small, 12px);
 }
@@ -166,9 +176,58 @@ export const css = `
   outline: 2px solid var(--v2-border-border-focus, #0969da);
   outline-offset: -2px;
 }
-.sm-root .sm-c0 { --sm-color: var(--v2-state-fg-info, #0969da); }
-.sm-root .sm-c1 { --sm-color: var(--v2-state-fg-success, #1a7f37); }
-.sm-root .sm-c2 { --sm-color: var(--v2-state-fg-warning, #9a6700); }
-.sm-root .sm-c3 { --sm-color: var(--v2-state-fg-danger, #cf222e); }
-.sm-root .sm-c4 { --sm-color: var(--v2-text-text-muted, #59636e); }
+.sm-root .sm-tabpanel:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus, #0969da);
+  outline-offset: 2px;
+}
+.sm-root .sm-usage-text {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.sm-root .sm-usage-normal { --sm-color: var(--v2-state-fg-info, #0969da); }
+.sm-root .sm-usage-warning { --sm-color: var(--v2-state-fg-warning, #9a6700); }
+.sm-root .sm-usage-over { --sm-color: var(--v2-state-fg-danger, #cf222e); }
+.sm-root .sm-alert {
+  margin: 4px 0;
+  font-weight: 600;
+  color: var(--v2-state-fg-danger, #cf222e);
+}
+.sm-root .sm-failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sm-root .sm-button {
+  font: inherit;
+  font-size: var(--font-size-small, 12px);
+  padding: 4px 10px;
+  border: 1px solid var(--v2-border-border-base, #d1d9e0);
+  border-radius: var(--radius-md, 6px);
+  background: var(--v2-background-bg-layer-01, #f6f8fa);
+  color: var(--v2-text-text-base, #1f2328);
+  cursor: pointer;
+}
+.sm-root .sm-button:hover {
+  background: var(--v2-overlay-simple-overlay-hover, #eaeef2);
+}
+.sm-root .sm-button:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus, #0969da);
+  outline-offset: 2px;
+}
+.sm-root .sm-unused {
+  margin-top: 12px;
+}
+.sm-root .sm-unused > summary {
+  cursor: pointer;
+  font-size: var(--font-size-small, 12px);
+  color: var(--v2-text-text-muted, #59636e);
+  margin-bottom: 8px;
+}
+/* 内訳は状態ではなく区分なので、状態色を使わない区分色にする。 */
+.sm-root .sm-c0 { --sm-color: #4e79a7; }
+.sm-root .sm-c1 { --sm-color: #59a14f; }
+.sm-root .sm-c2 { --sm-color: #b07aa1; }
+.sm-root .sm-c3 { --sm-color: #76b7b2; }
+.sm-root .sm-c4 { --sm-color: #9c9c9c; }
 `
