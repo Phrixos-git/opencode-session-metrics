@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { SessionMessageInfo } from "@opencode/client"
-import { mergeSkills, summarizeHistory } from "../src/history.ts"
+import { mergeSkills, splitSkills, summarizeHistory } from "../src/history.ts"
 
 function toolPart(id: string, name: string, status: string, input: Record<string, unknown> = {}): unknown {
   return {
@@ -202,5 +202,14 @@ describe("mergeSkills", () => {
       { id: "a", registered: false, agent: 2, user: 0 },
       { id: "b", registered: false, agent: 0, user: 1 },
     ])
+  })
+})
+
+describe("splitSkills", () => {
+  it("sorts used skills by total loads and keeps unused skills in their order", () => {
+    const row = (id: string, agent: number, user: number) => ({ id, registered: true, agent, user })
+    const result = splitSkills([row("z", 0, 0), row("a", 1, 0), row("b", 0, 0), row("c", 2, 3), row("d", 1, 0)])
+    expect(result.used.map((r) => r.id)).toEqual(["c", "a", "d"])
+    expect(result.unused.map((r) => r.id)).toEqual(["z", "b"])
   })
 })

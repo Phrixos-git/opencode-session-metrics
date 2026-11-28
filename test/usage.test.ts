@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { contextUsage, type UsageStep } from "../src/usage.ts"
+import { contextUsage, usageLevel, type UsageStep } from "../src/usage.ts"
 
 function step(overrides?: Partial<UsageStep["tokens"]>): UsageStep {
   return {
@@ -53,5 +53,21 @@ describe("contextUsage", () => {
       limit: 128000,
       percent: 103.4375,
     })
+  })
+})
+
+describe("usageLevel", () => {
+  it("is normal below 80 percent", () => {
+    expect(usageLevel(0)).toBe("normal")
+    expect(usageLevel(79.9)).toBe("normal")
+  })
+
+  it("is warning from 80 to 100 percent", () => {
+    expect(usageLevel(80)).toBe("warning")
+    expect(usageLevel(100)).toBe("warning")
+  })
+
+  it("is over above 100 percent", () => {
+    expect(usageLevel(100.1)).toBe("over")
   })
 })
