@@ -55,7 +55,7 @@ export const css = `
   gap: 12px;
 }
 .sm-root .sm-legend {
-  flex: 1 1 150px;
+  flex: 1 1 200px;
   min-width: 0;
   margin: 0;
   padding: 0;
