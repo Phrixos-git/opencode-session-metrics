@@ -101,3 +101,12 @@ export function mergeSkills(registered: readonly SkillDefinition[], counts: read
     .map((count) => ({ id: count.id, registered: false, agent: count.agent, user: count.user }))
   return [...rows, ...unregistered]
 }
+
+const loads = (row: SkillRow) => row.agent + row.user
+
+export function splitSkills(rows: readonly SkillRow[]): { used: SkillRow[]; unused: SkillRow[] } {
+  return {
+    used: rows.filter((row) => loads(row) > 0).sort((a, b) => loads(b) - loads(a)),
+    unused: rows.filter((row) => loads(row) === 0),
+  }
+}

@@ -28,3 +28,10 @@ export function contextUsage(step: UsageStep | undefined, models: ReadonlyArray<
   if (match === undefined || match.limit.context <= 0) return { used }
   return { used, limit: match.limit.context, percent: (used / match.limit.context) * 100 }
 }
+
+export type UsageLevel = "normal" | "warning" | "over"
+
+export function usageLevel(percent: number): UsageLevel {
+  if (percent > 100) return "over"
+  return percent >= 80 ? "warning" : "normal"
+}
