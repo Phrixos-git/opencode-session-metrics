@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { SessionMessageInfo } from "@opencode/client"
-import { median, mergedLength, splitDuration, timeStats, tokenStats } from "../src/stats.ts"
+import { median, mergedLength, modelLabels, splitDuration, timeStats, tokenStats, trendSummary } from "../src/stats.ts"
 
 const item = (value: object) => value as unknown as SessionMessageInfo
 
@@ -163,5 +163,31 @@ describe("splitDuration", () => {
     expect(splitDuration(59960)).toEqual({ minutes: 1, seconds: 0 })
     expect(splitDuration(192000)).toEqual({ minutes: 3, seconds: 12 })
     expect(splitDuration(192600)).toEqual({ minutes: 3, seconds: 13 })
+  })
+})
+
+describe("trendSummary", () => {
+  it("returns undefined for no responses", () => {
+    expect(trendSummary([])).toBeUndefined()
+  })
+
+  it("reports the latest value and the first maximum with its 1-based position", () => {
+    expect(trendSummary([3, 9, 2, 9, 4])).toEqual({ count: 5, latest: 4, max: 9, maxIndex: 2 })
+  })
+
+  it("keeps all-zero responses as zero", () => {
+    expect(trendSummary([0, 0])).toEqual({ count: 2, latest: 0, max: 0, maxIndex: 1 })
+  })
+})
+
+describe("modelLabels", () => {
+  const model = (id: string, providerID: string) => ({ id, providerID, total: 1, responses: 1 })
+
+  it("uses the model id when ids are unique", () => {
+    expect(modelLabels([model("a", "p"), model("b", "q")])).toEqual(["a", "b"])
+  })
+
+  it("adds the provider only to ids used by more than one provider", () => {
+    expect(modelLabels([model("a", "p"), model("a", "q"), model("b", "p")])).toEqual(["a（p）", "a（q）", "b"])
   })
 })
