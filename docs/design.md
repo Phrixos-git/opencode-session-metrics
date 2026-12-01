@@ -119,7 +119,7 @@ GUI が `session.server.data` の `data.location.skill.list(session.location)` �
 
 ## 6. 時間
 
-第5節と同じ履歴を使う。履歴項目を ID で重複を除き、`time.created` の昇順に並べて集計する。時刻が欠けている値は集計から除き、0として扱わない。値が1件もない項目は「記録なし」と表示する。時間は秒（60秒以上は分と秒）で表示する。
+第5節と同じ履歴を使う。履歴項目を ID で重複を除き、`time.created` の昇順に並べて集計する。時刻が欠けている値は集計から除き、0として扱わない。値が1件もない項目は「記録なし」と表示する。時間は60秒未満なら小数第1位までの秒、60秒以上なら秒を四捨五入した分と秒で表示する（例：`4.2秒`、`3分12秒`）。
 
 | 項目 | 計算方法 |
 | --- | --- |
@@ -198,13 +198,13 @@ GUI は `@opencode/plugin/gui/vite` の設定を使って1つのバンドルに�
 | `src/load-history.ts` | クライアントの `message.list` をページの最後までたどる | `test/load-history.test.ts` |
 | `src/breakdown.ts` | 第3.2節の区分ごとのトークン推定。トークン数を数える関数は引数で受け取る | `test/breakdown.test.ts` |
 | `src/usage.ts` | 第3.1節の使用量と上限の計算 | `test/usage.test.ts` |
-| `src/stats.ts` | 第6節の時間と第7節のトークン・費用の集計 | `test/stats.test.ts` |
+| `src/stats.ts` | 第6節の時間と第7節のトークン・費用の集計、時間の表示用の分と秒への分割 | `test/stats.test.ts` |
 | `src/subagents.ts` | 第8節の子セッション一覧の取得と表示用の値の計算 | `test/subagents.test.ts` |
 | `src/prefs.ts` | 第9節の設定の型、既定値、欄ごとの表示判定 | `test/prefs.test.ts` |
 | `src/chart.ts` | ドーナツグラフの区間と横棒の割合の計算 | `test/chart.test.ts` |
 | `src/rpc.ts` | RPC 契約 | なし |
 | `src/server.ts` | サーバープラグイン。フックで内訳を記録し、RPC で返す | なし（型検査と実機確認） |
-| `src/gui.tsx`、`src/view.tsx`、`src/stats-view.tsx`、`src/settings.tsx` | GUI プラグイン、パネルと統計欄の描画、設定ページ | なし（ビルドと実機確認） |
+| `src/gui.tsx`、`src/view.tsx`、`src/stats-view.tsx`、`src/settings.tsx`、`src/parts.tsx` | GUI プラグイン、パネルと統計欄の描画、設定ページ、共通の描画部品 | なし（ビルドと実機確認） |
 | `src/i18n.ts`、`src/style.ts` | 画面の文言（英語・日本語）とパネルのスタイル | なし（ビルドと実機確認） |
 
 `npm test` で単体テスト、`npm run typecheck` で型検査、`npm run build` で GUI バンドルを作る。

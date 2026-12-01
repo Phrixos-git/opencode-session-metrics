@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { SessionMessageInfo } from "@opencode/client"
-import { median, mergedLength, timeStats, tokenStats } from "../src/stats.ts"
+import { median, mergedLength, splitDuration, timeStats, tokenStats } from "../src/stats.ts"
 
 const item = (value: object) => value as unknown as SessionMessageInfo
 
@@ -149,5 +149,19 @@ describe("tokenStats", () => {
     ])
     expect(stats.trend).toEqual([2, 120, 2])
     expect(stats.cost).toBe(0.75)
+  })
+})
+
+describe("splitDuration", () => {
+  it("60秒未満は小数第1位までの秒にする", () => {
+    expect(splitDuration(0)).toEqual({ minutes: 0, seconds: 0 })
+    expect(splitDuration(4200)).toEqual({ minutes: 0, seconds: 4.2 })
+    expect(splitDuration(4249)).toEqual({ minutes: 0, seconds: 4.2 })
+  })
+
+  it("60秒以上は四捨五入した秒を分と秒に分ける", () => {
+    expect(splitDuration(59960)).toEqual({ minutes: 1, seconds: 0 })
+    expect(splitDuration(192000)).toEqual({ minutes: 3, seconds: 12 })
+    expect(splitDuration(192600)).toEqual({ minutes: 3, seconds: 13 })
   })
 })
