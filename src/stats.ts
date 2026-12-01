@@ -176,3 +176,18 @@ export function splitDuration(ms: number): { minutes: number; seconds: number } 
   const seconds = Math.round(ms / 1000)
   return { minutes: Math.floor(seconds / 60), seconds: seconds % 60 }
 }
+
+export type TrendSummary = { count: number; latest: number; max: number; maxIndex: number }
+
+export function trendSummary(values: readonly number[]): TrendSummary | undefined {
+  const latest = values.at(-1)
+  if (latest === undefined) return undefined
+  const max = Math.max(...values)
+  return { count: values.length, latest, max, maxIndex: values.indexOf(max) + 1 }
+}
+
+export function modelLabels(models: readonly ModelTokens[]): string[] {
+  const uses = new Map<string, number>()
+  for (const model of models) uses.set(model.id, (uses.get(model.id) ?? 0) + 1)
+  return models.map((model) => ((uses.get(model.id) ?? 0) > 1 ? `${model.id}（${model.providerID}）` : model.id))
+}
