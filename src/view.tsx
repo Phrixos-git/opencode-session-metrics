@@ -3,34 +3,48 @@ import { For, Match, Show, Switch, createSignal, createUniqueId } from "solid-js
 import { donutSegments, shares } from "./chart.ts"
 import type { Breakdown, BreakdownCategory } from "./breakdown.ts"
 import { splitSkills, type HistorySummary, type SkillRow } from "./history.ts"
+import {
+  Bar,
+  Bars,
+  Empty,
+  Failure,
+  Loaded,
+  Status,
+  fmt,
+  percentText,
+  ready,
+  type Loadable,
+  type Translate,
+} from "./parts.tsx"
+import { sectionVisible, type Prefs } from "./prefs.ts"
 import type { ShellCommandClass } from "./shell-command.ts"
+import type { TimeStats, TokenStats } from "./stats.ts"
+import { SubagentSection, TimeSection, TokenSection } from "./stats-view.tsx"
+import type { SubagentRow } from "./subagents.ts"
 import { nextTab } from "./tabs.ts"
 import { usageLevel, type ContextUsage } from "./usage.ts"
 
-export type Translate = (key: string, params?: Record<string, string | number>) => string
-export type Loadable<T> = { state: "loading" } | { state: "error" } | { state: "ready"; value: T }
+export type { Loadable, Translate }
 export type BreakdownView = { status: "pending" } | { status: "ready"; breakdown: Breakdown; measuredAt: number }
 export type ViewProps = {
   t: Translate
+  prefs: Prefs
   usage: ContextUsage | undefined
   model: string | undefined
   breakdown: Loadable<BreakdownView>
   history: Loadable<HistorySummary>
+  time: Loadable<TimeStats>
+  tokens: Loadable<TokenStats>
   skills: Loadable<SkillRow[]>
+  subagents: Loadable<SubagentRow[]>
   onRetry: () => void
+  onOpenSettings: () => void
 }
 
 const TABS = ["tools", "shell"] as const
 type TabID = (typeof TABS)[number]
 
 const CATEGORIES: BreakdownCategory[] = ["system", "conversation", "toolResults", "toolDefinitions", "other"]
-
-const fmt = (value: number) => value.toLocaleString()
-const percentText = (ratio: number) => (ratio * 100).toFixed(1)
-
-function ready<T>(value: Loadable<T>): T | undefined {
-  return value.state === "ready" ? value.value : undefined
-}
 
 function shellLabel(t: Translate, command: ShellCommandClass): string {
   if (command.kind === "command") return command.name
@@ -63,29 +77,6 @@ function Donut(props: { arcs: Arc[]; label: string; center?: string }): JSX.Elem
         </text>
       </Show>
     </svg>
-  )
-}
-
-function Bar(props: { ratio: number }): JSX.Element {
-  return (
-    <div class="sm-bar" aria-hidden="true">
-      <div class="sm-bar-fill" style={{ width: `${props.ratio * 100}%` }} />
-    </div>
-  )
-}
-
-function Status(props: { children: JSX.Element }): JSX.Element {
-  return <p class="sm-status">{props.children}</p>
-}
-
-function Failure(props: { t: Translate; message: string; onRetry: () => void }): JSX.Element {
-  return (
-    <div class="sm-failure" role="alert">
-      <p class="sm-status">{props.message}</p>
-      <button type="button" class="sm-button" onClick={() => props.onRetry()}>
-        {props.t("retry")}
-      </button>
-    </div>
   )
 }
 
@@ -213,26 +204,19 @@ function SkillList(props: { t: Translate; skills: SkillRow[] }): JSX.Element {
   )
 }
 
-function BarList(props: { t: Translate; rows: { label: string; count: number }[] }): JSX.Element {
+function CallList(props: { t: Translate; rows: { label: string; count: number }[] }): JSX.Element {
   const ratios = () => shares(props.rows.map((row) => row.count))
   const total = () => props.rows.reduce((sum, row) => sum + row.count, 0)
+  const bars = () =>
+    props.rows.map((row, index) => {
+      const ratio = ratios()[index] ?? 0
+      return { label: row.label, value: props.t("bar.value", { count: row.count, percent: percentText(ratio) }), ratio }
+    })
   return (
-    <Show when={props.rows.length > 0} fallback={<Status>{props.t("empty")}</Status>}>
+    <Empty t={props.t} when={props.rows.length > 0}>
       <p class="sm-note">{props.t("total", { count: total() })}</p>
-      <ul class="sm-bars">
-        <For each={props.rows}>
-          {(row, index) => (
-            <li class="sm-bar-row">
-              <span class="sm-bar-label">{row.label}</span>
-              <span class="sm-bar-value">
-                {props.t("bar.value", { count: row.count, percent: percentText(ratios()[index()] ?? 0) })}
-              </span>
-              <Bar ratio={ratios()[index()] ?? 0} />
-            </li>
-          )}
-        </For>
-      </ul>
-    </Show>
+      <Bars rows={bars()} />
+    </Empty>
   )
 }
 
@@ -248,10 +232,6 @@ export function SessionView(props: ViewProps): JSX.Element {
     setTab(next)
     document.getElementById(tabID(next))?.focus()
   }
-  const measured = () => {
-    const view = ready(props.breakdown)
-    return view?.status === "ready" ? view : undefined
-  }
   const rows = (summary: HistorySummary) =>
     tab() === "tools"
       ? summary.tools.map((item) => ({ label: item.name, count: item.count }))
@@ -259,72 +239,82 @@ export function SessionView(props: ViewProps): JSX.Element {
 
   return (
     <div class="sm-root">
-      <section class="sm-section">
-        <h3 class="sm-heading">{props.t("context")}</h3>
-        <h4 class="sm-subtitle">{props.t("usage.label")}</h4>
-        <UsageBlock t={props.t} usage={props.usage} model={props.model} />
-        <h4 class="sm-subtitle">{props.t("breakdown")}</h4>
-        <Switch>
-          <Match when={props.breakdown.state === "loading"}>
-            <Status>{props.t("loading")}</Status>
-          </Match>
-          <Match when={props.breakdown.state === "error"}>
-            <Failure t={props.t} message={props.t("breakdown.error")} onRetry={props.onRetry} />
-          </Match>
-          <Match when={measured()}>
-            {(view) => <BreakdownBlock t={props.t} breakdown={view().breakdown} measuredAt={view().measuredAt} />}
-          </Match>
-          <Match when={true}>
-            <Status>{props.t("breakdown.pending")}</Status>
-          </Match>
-        </Switch>
-      </section>
+      <Show when={sectionVisible(props.prefs, "context")}>
+        <section class="sm-section">
+          <h3 class="sm-heading">{props.t("context")}</h3>
+          <Show when={props.prefs.contextUsage}>
+            <h4 class="sm-subtitle">{props.t("usage.label")}</h4>
+            <UsageBlock t={props.t} usage={props.usage} model={props.model} />
+          </Show>
+          <Show when={props.prefs.contextBreakdown}>
+            <h4 class="sm-subtitle">{props.t("breakdown")}</h4>
+            <Loaded t={props.t} value={props.breakdown} error={props.t("breakdown.error")} onRetry={props.onRetry}>
+              {(view) =>
+                view.status === "ready" ? (
+                  <BreakdownBlock t={props.t} breakdown={view.breakdown} measuredAt={view.measuredAt} />
+                ) : (
+                  <Status>{props.t("breakdown.pending")}</Status>
+                )
+              }
+            </Loaded>
+          </Show>
+        </section>
+      </Show>
 
-      <section class="sm-section">
-        <h3 class="sm-heading">{props.t("rates")}</h3>
-        <div class="sm-tabs" role="tablist" aria-label={props.t("rates")} onKeyDown={onKeyDown}>
-          <For each={TABS}>
-            {(id) => (
-              <button
-                type="button"
-                role="tab"
-                class="sm-tab"
-                id={tabID(id)}
-                aria-selected={tab() === id}
-                aria-controls={panelID}
-                tabIndex={tab() === id ? 0 : -1}
-                onClick={() => setTab(id)}
-              >
-                {props.t(`tab.${id}`)}
-              </button>
-            )}
-          </For>
-        </div>
-        <div role="tabpanel" id={panelID} aria-labelledby={tabID(tab())} tabIndex={0} class="sm-tabpanel">
+      <Show when={props.prefs.calls}>
+        <section class="sm-section">
+          <h3 class="sm-heading">{props.t("rates")}</h3>
+          <div class="sm-tabs" role="tablist" aria-label={props.t("rates")} onKeyDown={onKeyDown}>
+            <For each={TABS}>
+              {(id) => (
+                <button
+                  type="button"
+                  role="tab"
+                  class="sm-tab"
+                  id={tabID(id)}
+                  aria-selected={tab() === id}
+                  aria-controls={panelID}
+                  tabIndex={tab() === id ? 0 : -1}
+                  onClick={() => setTab(id)}
+                >
+                  {props.t(`tab.${id}`)}
+                </button>
+              )}
+            </For>
+          </div>
+          <div role="tabpanel" id={panelID} aria-labelledby={tabID(tab())} tabIndex={0} class="sm-tabpanel">
+            <Loaded t={props.t} value={props.history} error={props.t("history.error")} onRetry={props.onRetry}>
+              {(summary) => <CallList t={props.t} rows={rows(summary)} />}
+            </Loaded>
+          </div>
+        </section>
+      </Show>
+
+      <TimeSection t={props.t} prefs={props.prefs} value={props.time} onRetry={props.onRetry} />
+      <TokenSection t={props.t} prefs={props.prefs} value={props.tokens} onRetry={props.onRetry} />
+
+      <Show when={props.prefs.skills}>
+        <section class="sm-section">
+          <h3 class="sm-heading">{props.t("skills")}</h3>
           <Switch>
-            <Match when={props.history.state === "loading"}>
-              <Status>{props.t("loading")}</Status>
+            <Match when={props.skills.state === "loading"}>
+              <Status>{props.t("skills.loading")}</Status>
             </Match>
-            <Match when={props.history.state === "error"}>
-              <Failure t={props.t} message={props.t("history.error")} onRetry={props.onRetry} />
+            <Match when={props.skills.state === "error"}>
+              <Failure t={props.t} message={props.t("skills.error")} onRetry={props.onRetry} />
             </Match>
-            <Match when={ready(props.history)}>{(summary) => <BarList t={props.t} rows={rows(summary())} />}</Match>
+            <Match when={ready(props.skills)}>{(skills) => <SkillList t={props.t} skills={skills()} />}</Match>
           </Switch>
-        </div>
-      </section>
+        </section>
+      </Show>
 
-      <section class="sm-section">
-        <h3 class="sm-heading">{props.t("skills")}</h3>
-        <Switch>
-          <Match when={props.skills.state === "loading"}>
-            <Status>{props.t("skills.loading")}</Status>
-          </Match>
-          <Match when={props.skills.state === "error"}>
-            <Failure t={props.t} message={props.t("skills.error")} onRetry={props.onRetry} />
-          </Match>
-          <Match when={ready(props.skills)}>{(skills) => <SkillList t={props.t} skills={skills()} />}</Match>
-        </Switch>
-      </section>
+      <SubagentSection t={props.t} prefs={props.prefs} value={props.subagents} onRetry={props.onRetry} />
+
+      <div class="sm-footer">
+        <button type="button" class="sm-button" onClick={() => props.onOpenSettings()}>
+          {props.t("settings.open")}
+        </button>
+      </div>
     </div>
   )
 }

@@ -224,6 +224,51 @@ export const css = `
   color: var(--v2-text-text-muted, #59636e);
   margin-bottom: 8px;
 }
+.sm-root .sm-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.sm-root .sm-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sm-root .sm-stat dt {
+  font-size: var(--font-size-small, 12px);
+  color: var(--v2-text-text-muted, #59636e);
+}
+.sm-root .sm-stat dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sm-root .sm-trend {
+  display: block;
+  width: 100%;
+  height: 48px;
+  margin-bottom: 4px;
+}
+.sm-root .sm-trend-bar {
+  fill: var(--v2-state-fg-info, #0969da);
+}
+.sm-root .sm-collapse > summary.sm-heading {
+  cursor: pointer;
+  margin-bottom: 0;
+}
+.sm-root .sm-collapse[open] > summary.sm-heading {
+  margin-bottom: 8px;
+}
+.sm-root .sm-collapse > summary:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus, #0969da);
+  outline-offset: 2px;
+}
+.sm-root .sm-footer {
+  display: flex;
+  justify-content: flex-end;
+}
 /* 内訳は状態ではなく区分なので、状態色を使わない区分色にする。 */
 .sm-root .sm-c0 { --sm-color: #4e79a7; }
 .sm-root .sm-c1 { --sm-color: #59a14f; }

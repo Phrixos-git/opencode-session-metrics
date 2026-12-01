@@ -1,7 +1,22 @@
-import { Command, Panel, Plugin, Style, createLatest, type MountedSession, type PanelTab } from "@opencode/plugin/gui"
+import {
+  Command,
+  Panel,
+  Plugin,
+  SettingsPage,
+  Store,
+  Style,
+  createLatest,
+  type MountedSession,
+  type PanelTab,
+} from "@opencode/plugin/gui"
 import { lastAssistantWithUsage } from "@opencode/client/solid"
+import { Schema } from "effect"
 import { createEffect, createSignal, onCleanup, type JSX } from "solid-js"
 import { SessionView, type Loadable, type Translate } from "./view.tsx"
+import { PREF_LABELS, SettingsView } from "./settings.tsx"
+import { DEFAULT_PREFS, PREF_KEYS, type PrefKey, type Prefs } from "./prefs.ts"
+import { timeStats, tokenStats } from "./stats.ts"
+import { loadSubagents, subagentRows } from "./subagents.ts"
 import { catalog } from "./i18n.ts"
 import { css } from "./style.ts"
 import { SessionMetrics } from "./rpc.ts"
@@ -20,7 +35,13 @@ function loadable<T>(store: { latest: Tagged<T> | undefined; error: unknown }, s
 
 const REFRESH_EVENTS = ["session.execution.succeeded", "session.execution.failed", "session.shell.ended"] as const
 
-function Metrics(props: { session: MountedSession; t: Translate }): JSX.Element {
+const SETTINGS_PAGE = "session-metrics"
+
+const PrefsSchema = Schema.Struct(
+  Object.fromEntries(PREF_KEYS.map((key) => [key, Schema.Boolean])) as Record<PrefKey, typeof Schema.Boolean>,
+)
+
+function Metrics(props: { session: MountedSession; t: Translate; prefs: Prefs; onOpenSettings: () => void }): JSX.Element {
   const [version, setVersion] = createSignal(0)
   createEffect(() => {
     const data = props.session.server.data
@@ -37,12 +58,20 @@ function Metrics(props: { session: MountedSession; t: Translate }): JSX.Element 
   const history = createLatest(key, async (_, signal) => {
     const session = props.session
     const items = await loadHistory(session.server.client, session.id, signal)
-    return { key: session.key, value: summarizeHistory(items) }
+    return {
+      key: session.key,
+      value: { calls: summarizeHistory(items), time: timeStats(items), tokens: tokenStats(items) },
+    }
   })
   const breakdown = createLatest(key, async (_, signal) => {
     const session = props.session
     const value = await session.server.client.rpc(SessionMetrics).breakdown({ sessionID: session.id }, { signal })
     return { key: session.key, value }
+  })
+  const subagents = createLatest(key, async (_, signal) => {
+    const session = props.session
+    const sessions = await loadSubagents(session.server.client, session.id, signal)
+    return { key: session.key, value: subagentRows(sessions) }
   })
 
   // 一覧の同期は場所ごとに一度だけ行い、失敗したら再試行で同期し直す。
@@ -88,26 +117,40 @@ function Metrics(props: { session: MountedSession; t: Translate }): JSX.Element 
     const location = props.session.location
     const list = location === undefined ? undefined : props.session.server.data.location.skill.list(location)
     if (list === undefined) return syncFailed() ? { state: "error" } : { state: "loading" }
-    return { state: "ready", value: mergeSkills(list, counts.value.skills) }
+    return { state: "ready", value: mergeSkills(list, counts.value.calls.skills) }
+  }
+
+  const part = <K extends "calls" | "time" | "tokens">(name: K) => {
+    const value = loadable(history, props.session.key)
+    return value.state === "ready" ? { state: "ready" as const, value: value.value[name] } : value
   }
 
   return (
     <SessionView
       t={props.t}
+      prefs={props.prefs}
       usage={usage()}
       model={step()?.model.id}
       breakdown={loadable(breakdown, props.session.key)}
-      history={loadable(history, props.session.key)}
+      history={part("calls")}
+      time={part("time")}
+      tokens={part("tokens")}
       skills={skills()}
+      subagents={loadable(subagents, props.session.key)}
       onRetry={retry}
+      onOpenSettings={props.onOpenSettings}
     />
   )
 }
 
 export default Plugin.define({
   i18n: catalog,
+  stores: { prefs: Store.global(PrefsSchema, DEFAULT_PREFS) },
   setup(ctx) {
     ctx.add(Style, css)
+    const t: Translate = (key, params) => ctx.t(key, params)
+    const prefs = ctx.stores.prefs
+    const openSettings = () => ctx.layout.settings(SETTINGS_PAGE)
     const tab: PanelTab = {
       id: "main",
       get title() {
@@ -118,7 +161,9 @@ export default Plugin.define({
       id: "main",
       region: "side",
       list: (input) => (input.open.includes("main") ? [tab] : []),
-      render: (props) => <Metrics session={props.session} t={(key, params) => ctx.t(key, params)} />,
+      render: (props) => (
+        <Metrics session={props.session} t={t} prefs={prefs.value} onOpenSettings={openSettings} />
+      ),
     })
     ctx.add(Command, {
       id: "open",
@@ -130,6 +175,37 @@ export default Plugin.define({
         const session = ctx.sessions.current()
         if (session) ctx.layout.toggle(`${ctx.id}:main`, session)
       },
+    })
+    ctx.add(Command, {
+      id: "settings",
+      get title() {
+        return ctx.t("settings.command")
+      },
+      section: "general",
+      run: openSettings,
+    })
+    ctx.add(SettingsPage, {
+      id: SETTINGS_PAGE,
+      get title() {
+        return ctx.t("title")
+      },
+      get entries() {
+        return PREF_KEYS.map((key) => ({ id: key, title: ctx.t(PREF_LABELS[key]) }))
+      },
+      render: () => (
+        <SettingsView
+          ui={ctx.ui}
+          t={t}
+          title={ctx.t("title")}
+          prefs={prefs.value}
+          onChange={(key, value) =>
+            prefs.update((draft) => {
+              draft[key] = value
+              return undefined
+            })
+          }
+        />
+      ),
     })
   },
 })
