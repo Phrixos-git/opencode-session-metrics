@@ -265,9 +265,27 @@ export const css = `
   outline: 2px solid var(--v2-border-border-focus, #0969da);
   outline-offset: 2px;
 }
-.sm-root .sm-footer {
+.sm-root .sm-toolbar {
   display: flex;
   justify-content: flex-end;
+  margin-bottom: 8px;
+}
+.sm-root .sm-collapse-list {
+  margin-top: 4px;
+  font-size: var(--font-size-small, 12px);
+}
+.sm-root .sm-collapse-list > summary {
+  cursor: pointer;
+  color: var(--v2-text-text-muted, #59636e);
+}
+.sm-root .sm-collapse-list > summary:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus, #0969da);
+  outline-offset: 2px;
+}
+.sm-root .sm-trend-list {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  font-variant-numeric: tabular-nums;
 }
 /* 内訳は状態ではなく区分なので、状態色を使わない区分色にする。 */
 .sm-root .sm-c0 { --sm-color: #4e79a7; }

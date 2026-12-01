@@ -87,10 +87,12 @@ function UsageBlock(props: { t: Translate; usage: ContextUsage | undefined; mode
         <>
           <Show when={props.model}>{(model) => <p class="sm-note">{props.t("usage.model", { model: model() })}</p>}</Show>
           <Show
-            when={usage().limit !== undefined && usage().percent}
+            when={usage().limit !== undefined && usage().percent !== undefined}
             fallback={<p class="sm-text">{props.t("usage.used", { used: fmt(usage().used) })}</p>}
           >
-            {(percent) => (
+            {(_) => {
+              const percent = () => usage().percent ?? 0
+              return (
               <div class="sm-chart">
                 <Donut
                   arcs={[{ class: `sm-arc sm-usage-${usageLevel(percent())}`, share: Math.min(percent(), 100) / 100, start: 0 }]}
@@ -106,7 +108,8 @@ function UsageBlock(props: { t: Translate; usage: ContextUsage | undefined; mode
                   </Show>
                 </div>
               </div>
-            )}
+              )
+            }}
           </Show>
         </>
       )}
@@ -237,8 +240,18 @@ export function SessionView(props: ViewProps): JSX.Element {
       ? summary.tools.map((item) => ({ label: item.name, count: item.count }))
       : summary.shell.map((item) => ({ label: shellLabel(props.t, item.command), count: item.count }))
 
+  const historyFailed = () => props.history.state === "error"
+
   return (
     <div class="sm-root">
+      <div class="sm-toolbar">
+        <button type="button" class="sm-button" onClick={() => props.onOpenSettings()}>
+          {props.t("settings.open")}
+        </button>
+      </div>
+      <Show when={historyFailed()}>
+        <Failure t={props.t} message={props.t("history.failed")} onRetry={props.onRetry} />
+      </Show>
       <Show when={sectionVisible(props.prefs, "context")}>
         <section class="sm-section">
           <h3 class="sm-heading">{props.t("context")}</h3>
@@ -283,15 +296,15 @@ export function SessionView(props: ViewProps): JSX.Element {
             </For>
           </div>
           <div role="tabpanel" id={panelID} aria-labelledby={tabID(tab())} tabIndex={0} class="sm-tabpanel">
-            <Loaded t={props.t} value={props.history} error={props.t("history.error")} onRetry={props.onRetry}>
+            <Loaded t={props.t} value={props.history} error={props.t("history.error")}>
               {(summary) => <CallList t={props.t} rows={rows(summary)} />}
             </Loaded>
           </div>
         </section>
       </Show>
 
-      <TimeSection t={props.t} prefs={props.prefs} value={props.time} onRetry={props.onRetry} />
-      <TokenSection t={props.t} prefs={props.prefs} value={props.tokens} onRetry={props.onRetry} />
+      <TimeSection t={props.t} prefs={props.prefs} value={props.time} />
+      <TokenSection t={props.t} prefs={props.prefs} value={props.tokens} />
 
       <Show when={props.prefs.skills}>
         <section class="sm-section">
@@ -301,7 +314,11 @@ export function SessionView(props: ViewProps): JSX.Element {
               <Status>{props.t("skills.loading")}</Status>
             </Match>
             <Match when={props.skills.state === "error"}>
-              <Failure t={props.t} message={props.t("skills.error")} onRetry={props.onRetry} />
+              <Failure
+                t={props.t}
+                message={props.t(historyFailed() ? "history.error" : "skills.error")}
+                onRetry={historyFailed() ? undefined : props.onRetry}
+              />
             </Match>
             <Match when={ready(props.skills)}>{(skills) => <SkillList t={props.t} skills={skills()} />}</Match>
           </Switch>
@@ -309,12 +326,6 @@ export function SessionView(props: ViewProps): JSX.Element {
       </Show>
 
       <SubagentSection t={props.t} prefs={props.prefs} value={props.subagents} onRetry={props.onRetry} />
-
-      <div class="sm-footer">
-        <button type="button" class="sm-button" onClick={() => props.onOpenSettings()}>
-          {props.t("settings.open")}
-        </button>
-      </div>
     </div>
   )
 }

@@ -3,10 +3,10 @@ import { For, Show } from "solid-js"
 import { shares } from "./chart.ts"
 import { Bars, Empty, Failure, Loaded, Stats, Status, durationText, fmt, percentText, ready, type Loadable, type Translate } from "./parts.tsx"
 import { sectionVisible, type Prefs } from "./prefs.ts"
-import type { Summary, TimeStats, TokenStats, TokenTotals } from "./stats.ts"
+import { modelLabels, trendSummary, type Summary, type TimeStats, type TokenStats, type TokenTotals } from "./stats.ts"
 import type { SubagentRow } from "./subagents.ts"
 
-type SectionProps<T> = { t: Translate; prefs: Prefs; value: Loadable<T>; onRetry: () => void }
+type SectionProps<T> = { t: Translate; prefs: Prefs; value: Loadable<T> }
 
 const TOKEN_KINDS: (keyof Omit<TokenTotals, "total">)[] = ["input", "output", "reasoning", "cacheRead", "cacheWrite"]
 
@@ -88,7 +88,7 @@ export function TimeSection(props: SectionProps<TimeStats>): JSX.Element {
     <Show when={sectionVisible(props.prefs, "time")}>
       <section class="sm-section">
         <h3 class="sm-heading">{props.t("time")}</h3>
-        <Loaded t={props.t} value={props.value} error={props.t("history.error")} onRetry={props.onRetry}>
+        <Loaded t={props.t} value={props.value} error={props.t("history.error")}>
           {(time) => <TimeBody t={props.t} prefs={props.prefs} time={time} />}
         </Loaded>
       </section>
@@ -97,25 +97,49 @@ export function TimeSection(props: SectionProps<TimeStats>): JSX.Element {
 }
 
 function Trend(props: { t: Translate; values: number[] }): JSX.Element {
-  const max = () => maxOf(props.values)
+  const summary = () => trendSummary(props.values)
   return (
-    <Empty t={props.t} when={max() > 0}>
-      <svg
-        class="sm-trend"
-        viewBox={`0 0 ${props.values.length} 100`}
-        preserveAspectRatio="none"
-        role="img"
-        aria-label={props.t("tokens.trend.label")}
-      >
-        <For each={props.values}>
-          {(value, index) => {
-            const height = () => (value / max()) * 100
-            return <rect class="sm-trend-bar" x={index() + 0.1} width="0.8" y={100 - height()} height={height()} />
-          }}
-        </For>
-      </svg>
-      <p class="sm-note">{props.t("tokens.trend.note", { max: fmt(max()), count: props.values.length })}</p>
-    </Empty>
+    <Show when={summary()} fallback={<Status>{props.t("empty")}</Status>}>
+      {(summary) => (
+        <>
+          <Show
+            when={summary().max > 0}
+            fallback={<p class="sm-note">{props.t("tokens.trend.zero", { count: summary().count })}</p>}
+          >
+            <svg
+              class="sm-trend"
+              viewBox={`0 0 ${props.values.length} 100`}
+              preserveAspectRatio="none"
+              role="img"
+              aria-label={props.t("tokens.trend.label")}
+            >
+              <For each={props.values}>
+                {(value, index) => {
+                  const height = () => (value / summary().max) * 100
+                  return <rect class="sm-trend-bar" x={index() + 0.1} width="0.8" y={100 - height()} height={height()} />
+                }}
+              </For>
+            </svg>
+            <p class="sm-note">
+              {props.t("tokens.trend.summary", {
+                latest: fmt(summary().latest),
+                max: fmt(summary().max),
+                index: summary().maxIndex,
+                count: summary().count,
+              })}
+            </p>
+          </Show>
+          <details class="sm-collapse-list">
+            <summary>{props.t("tokens.trend.list")}</summary>
+            <ol class="sm-trend-list">
+              <For each={props.values}>
+                {(value, index) => <li>{props.t("tokens.trend.item", { index: index() + 1, count: fmt(value) })}</li>}
+              </For>
+            </ol>
+          </details>
+        </>
+      )}
+    </Show>
   )
 }
 
@@ -134,8 +158,9 @@ function TokenBody(props: { t: Translate; prefs: Prefs; tokens: TokenStats }): J
   }
   const modelRows = () => {
     const max = maxOf(props.tokens.models.map((model) => model.total))
-    return props.tokens.models.map((model) => ({
-      label: model.id,
+    const labels = modelLabels(props.tokens.models)
+    return props.tokens.models.map((model, index) => ({
+      label: labels[index] ?? model.id,
       value: t("tokens.model.value", { count: fmt(model.total), responses: model.responses }),
       ratio: max > 0 ? model.total / max : 0,
     }))
@@ -169,7 +194,7 @@ export function TokenSection(props: SectionProps<TokenStats>): JSX.Element {
     <Show when={sectionVisible(props.prefs, "tokens")}>
       <section class="sm-section">
         <h3 class="sm-heading">{props.t("tokens")}</h3>
-        <Loaded t={props.t} value={props.value} error={props.t("history.error")} onRetry={props.onRetry}>
+        <Loaded t={props.t} value={props.value} error={props.t("history.error")}>
           {(tokens) => <TokenBody t={props.t} prefs={props.prefs} tokens={tokens} />}
         </Loaded>
       </section>
@@ -201,7 +226,7 @@ function SubagentItems(props: { t: Translate; rows: SubagentRow[] }): JSX.Elemen
   )
 }
 
-export function SubagentSection(props: SectionProps<SubagentRow[]>): JSX.Element {
+export function SubagentSection(props: SectionProps<SubagentRow[]> & { onRetry: () => void }): JSX.Element {
   const rows = () => ready(props.value) ?? []
   const failed = () => props.value.state === "error"
   return (

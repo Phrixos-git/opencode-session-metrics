@@ -32,13 +32,17 @@ export function Status(props: { children: JSX.Element }): JSX.Element {
   return <p class="sm-status">{props.children}</p>
 }
 
-export function Failure(props: { t: Translate; message: string; onRetry: () => void }): JSX.Element {
+export function Failure(props: { t: Translate; message: string; onRetry?: () => void }): JSX.Element {
   return (
     <div class="sm-failure" role="alert">
       <p class="sm-status">{props.message}</p>
-      <button type="button" class="sm-button" onClick={() => props.onRetry()}>
-        {props.t("retry")}
-      </button>
+      <Show when={props.onRetry}>
+        {(retry) => (
+          <button type="button" class="sm-button" onClick={() => retry()()}>
+            {props.t("retry")}
+          </button>
+        )}
+      </Show>
     </div>
   )
 }
@@ -78,7 +82,7 @@ export function Loaded<T>(props: {
   t: Translate
   value: Loadable<T>
   error: string
-  onRetry: () => void
+  onRetry?: () => void
   children: (value: T) => JSX.Element
 }): JSX.Element {
   return (
