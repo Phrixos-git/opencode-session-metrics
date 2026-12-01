@@ -169,3 +169,10 @@ export function tokenStats(items: readonly SessionMessageInfo[]): TokenStats {
     cost,
   }
 }
+
+export function splitDuration(ms: number): { minutes: number; seconds: number } {
+  const tenths = Math.round(ms / 100)
+  if (tenths < 600) return { minutes: 0, seconds: tenths / 10 }
+  const seconds = Math.round(ms / 1000)
+  return { minutes: Math.floor(seconds / 60), seconds: seconds % 60 }
+}
