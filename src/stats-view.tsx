@@ -100,11 +100,11 @@ function Trend(props: { t: Translate; values: number[] }): JSX.Element {
   const summary = () => trendSummary(props.values)
   return (
     <Show when={summary()} fallback={<Status>{props.t("empty")}</Status>}>
-      {(summary) => (
+      {(info) => (
         <>
           <Show
-            when={summary().max > 0}
-            fallback={<p class="sm-note">{props.t("tokens.trend.zero", { count: summary().count })}</p>}
+            when={info().max > 0}
+            fallback={<p class="sm-note">{props.t("tokens.trend.zero", { count: info().count })}</p>}
           >
             <svg
               class="sm-trend"
@@ -115,17 +115,17 @@ function Trend(props: { t: Translate; values: number[] }): JSX.Element {
             >
               <For each={props.values}>
                 {(value, index) => {
-                  const height = () => (value / summary().max) * 100
+                  const height = () => (value / info().max) * 100
                   return <rect class="sm-trend-bar" x={index() + 0.1} width="0.8" y={100 - height()} height={height()} />
                 }}
               </For>
             </svg>
             <p class="sm-note">
               {props.t("tokens.trend.summary", {
-                latest: fmt(summary().latest),
-                max: fmt(summary().max),
-                index: summary().maxIndex,
-                count: summary().count,
+                latest: fmt(info().latest),
+                max: fmt(info().max),
+                index: info().maxIndex,
+                count: info().count,
               })}
             </p>
           </Show>
